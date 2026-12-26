@@ -60,7 +60,7 @@ test('only a Google account can read and update its own valid collection', async
   const base =
     emulator('FIRESTORE_EMULATOR_HOST') + '/v1/projects/demo-fo4/databases/(default)/documents/collections'
   const ids = itemIds()
-  assert.equal(ids.length, 267)
+  assert.equal(ids.length, 525)
   const alice = await signIn('alice')
   const bob = await signIn('bob')
   const anonymous = await signIn()

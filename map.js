@@ -1,5 +1,4 @@
 // World space uses 4096 units per game cell. The terrain image covers 64 cells.
-const WORLD = 262144
 const places = [
   ['Sanctuary Hills', -80300, 90900],
   ['Concord', -60554, 73037],
@@ -35,7 +34,87 @@ const places = [
   ['Fort Strong', 76984, -17472],
 ]
 
+const islandPlaces = [
+  ['Far Harbor', 55296, 34112, 'major'],
+  ['Acadia', 38868, 5734, 'major'],
+  ['The Nucleus', -1128, -8282, 'major'],
+  ['Echo Lake Lumber', -21160, 4785],
+  ['Rayburn Point', -49875, 5560],
+  ["Longfellow's Cabin", 54576, 42430],
+  ["National Park Visitor's Center", 24295, 45805],
+  ['Vim! Pop Factory', 7204, -30984],
+  ['Southwest Harbor', 16161, -24412],
+  ["Brooke's Head Lighthouse", -3332, -61117],
+  ['Oceanarium', -10779, 50088],
+  ['MS Azalea', 67974, -11121],
+  ['Haddock Cove', -35478, -32168],
+  ['Cranberry Island Bog', 29349, -50017],
+  ['Aldersea Day Spa', 9189, 43632],
+  ['Horizon Flight 1207', 17408, 16896],
+  ['Beaver Creek Lanes', 50353, 24250],
+  ['Old Pond House', 29951, -8256],
+  ["DiMA's Cache", -59085, 13270],
+  ['Fringe Cove Docks', -18234, -50360],
+  ["Cliff's Edge Hotel", 31357, 36893],
+  ['Ruined Church', -14161, -34062],
+  ['Rock Point Camp', -44019, -21604],
+  ['National Park HQ', 13768, 34791],
+  ['Pine Crest Cavern', 20619, -5739],
+  ['Wind Farm Maintenance', 45873, 5712],
+  ['Harbor Grand Hotel', 42101, -23909],
+  ['Northwood Ridge Quarry', 1632, -45296],
+  ["Eagle's Cove Tannery", -9600, 34816],
+  ['Huntress Island', 38714, -41461],
+  ['Waves Crest Orphanage', 10361, -53780],
+  ['Children of Atom Shrine', -29780, -24451],
+  ['Glowing Grove', -22746, -9778],
+  ['Coastal Pier', 4254, 61320],
+]
+const parkPlaces = [
+  ['Nuka-Town USA', 596, -21444, 'major'],
+  ['Galactic Zone', -15265, -2598, 'major'],
+  ['Dry Rock Gulch', -14666, 18836],
+  ['Safari Adventure', -1900, 37960, 'major'],
+  ['Kiddie Kingdom', 11600, 10585],
+  ['Nuka-World Junkyard', -35232, -19872],
+  ['Nuka-World Power Plant', -57250, 6311],
+  ['Nuka-Cola Bottling Plant', 12095, 28518],
+  ['Bradberton', 29043, 46955],
+  ['Nuka-Station', 3968, -33504],
+  ['Grandchester Mystery Mansion', -32753, -38532],
+  ['Bradberton Overpass', 28956, 14969],
+  ['World of Refreshment', 10494, 23507],
+  ['Starport Nuka', -17393, -2965],
+  ['Fizztop Mountain', 3424, -5101],
+  ["Evan's Home", -965, -47191],
+  ['Morton Residence', 37755, 41234],
+  ["Hubologist's Camp", -17041, -34616],
+  ['Nuka-World Airfield', 11829, 38762],
+  ['Nuka-World Red Rocket', 22262, 32637],
+  ['Nuka-Galaxy', -20260, 2119],
+  ['RobCo Battlezone', -13343, 2052],
+  ['The Angry Anaconda', -5584, 45600],
+  ["King Cola's Castle", 15675, 13488],
+  ["Wixon's Shovel Museum", 23946, -15326],
+  ['Safari Adventure Reptile House', -5616, 38944],
+  ['Fun House', 11200, 13870],
+  ['Cola-Cars Arena', 5120, -18560],
+]
+
+// Convert the cartography backgrounds' crop and offset into world-space bounds.
+// Coordinates and landmark labels stay in each DLC's native game units.
+function expansion(image, labels, range, scale, x, y, dx, dy) {
+  const span = range / scale
+  return { image, labels, span, x: x - (dx * span) / 4096, y: y + (dy * span) / 4096 }
+}
+const worlds = {
+  commonwealth: { image: 'atlas', labels: places, span: 262144, x: 0, y: 0 },
+  'far-harbor': expansion('far-harbor', islandPlaces, 186327, 1.247, -9001, 16907, -470, -475),
+  'nuka-world': expansion('nuka-world', parkPlaces, 202584, 1.66, -9692, -2926, -100, 330),
+}
+
 function createMap({ select, dismiss, describe, category, isDone }) {
+  let world = worlds.commonwealth
   const map = document.querySelector('#map')
   const ground = document.querySelector('#ground')
   const pins = document.querySelector('#pins')
@@ -54,8 +133,14 @@ function createMap({ select, dismiss, describe, category, isDone }) {
   const baseSize = () => Math.max(width * 1.24, height * 1.5, 900)
   const minSize = () => Math.min(width, height) * 0.97
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
-  const project = (p) => ({ x: (0.5 + p.x / WORLD) * size, y: (0.5 - p.y / WORLD) * size })
-  const unproject = (x, y) => ({ x: (x - offsetX - size / 2) / scale, y: (size / 2 + offsetY - y) / scale })
+  const project = (p) => ({
+    x: (0.5 + (p.x - world.x) / world.span) * size,
+    y: (0.5 - (p.y - world.y) / world.span) * size,
+  })
+  const unproject = (x, y) => ({
+    x: world.x + (x - offsetX - size / 2) / scale,
+    y: world.y + (size / 2 + offsetY - y) / scale,
+  })
   function updateCoords(x, y) {
     const point = unproject(x, y)
     coords.textContent = 'X ' + Math.round(point.x) + '  /  Y ' + Math.round(point.y)
@@ -108,7 +193,7 @@ function createMap({ select, dismiss, describe, category, isDone }) {
   function labelPlaces() {
     const boxes = groups.map(({ x, y }) => [x - 21, y - 23, x + 23, y + 20])
     const content = document.createDocumentFragment()
-    for (const [index, [name, x, y, style = '']] of places.entries()) {
+    for (const [index, [name, x, y, style = '']] of world.labels.entries()) {
       if ((index >= 12 && size < 1050) || (index >= 21 && size < 1450) || (index >= 26 && size < 1850))
         continue
       const point = project({ x, y })
@@ -214,7 +299,7 @@ function createMap({ select, dismiss, describe, category, isDone }) {
   }
   function draw(newSize, center, anchorX = width / 2, anchorY = height / 2) {
     size = clamp(newSize, minSize(), 9500)
-    scale = size / WORLD
+    scale = size / world.span
     const pos = project(center)
     pan(anchorX - pos.x, anchorY - pos.y)
     groupPins()
@@ -223,7 +308,8 @@ function createMap({ select, dismiss, describe, category, isDone }) {
   }
   function reset() {
     dismiss()
-    draw(baseSize(), { x: -5900, y: 13400 })
+    if (world === worlds.commonwealth) draw(baseSize(), { x: -5900, y: 13400 })
+    else draw(Math.max(width, height, 800), world)
     fitIfOffscreen()
   }
   function fitIfOffscreen() {
@@ -235,7 +321,7 @@ function createMap({ select, dismiss, describe, category, isDone }) {
       (width - 100) / (Math.max(...x) - Math.min(...x)),
       (height - 180) / (Math.max(...y) - Math.min(...y)),
     )
-    draw(Math.min(size, fit * WORLD), center)
+    draw(Math.min(size, fit * world.span), center)
   }
   function zoom(factor, x = width / 2, y = height / 2) {
     dismiss()
@@ -351,11 +437,23 @@ function createMap({ select, dismiss, describe, category, isDone }) {
   const observer = new ResizeObserver(resize)
   observer.observe(map)
   return {
-    update(next) {
+    update(next, region) {
       items = next
+      const target = worlds[region] || worlds.commonwealth
+      if (world !== target) {
+        world = target
+        map.classList.toggle('expansion', world !== worlds.commonwealth)
+        ground.querySelector('.atlas').src = 'assets/' + world.image + '.jpg'
+        document.querySelector('.basemaps').hidden = world !== worlds.commonwealth
+        if (size) reset()
+        return
+      }
       if (!size) return
       groupPins()
       fitIfOffscreen()
+    },
+    resetView() {
+      if (size) reset()
     },
     locate,
     highlight,

@@ -1,5 +1,12 @@
 // Shared by the legend, map buttons and checklist.
 const icons = {
+  board: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  star: '<path d="m12 2 3 6.2 6.8 1-4.9 4.8 1.2 6.8-6.1-3.2-6.1 3.2L7.1 14 2.2 9.2l6.8-1Z"/><circle cx="12" cy="12" r="2"/>',
+  recipe: '<path d="M8 2h8M10 2v7l-6 9a2.5 2.5 0 0 0 2 4h12a2.5 2.5 0 0 0 2-4l-6-9V2M8 14h8m-6 4h.1m4-1h.1"/>',
+  medallion: '<circle cx="12" cy="15" r="7"/><path d="M8 9 4 2h5l4 6m2-2 2-4h4l-4 8m-7 5 2 2 3-4"/>',
+  cappy: '<path d="M2 11q0-8 10-8t10 8l-1 6q-2 2-4 0-2 3-5 0-3 3-5 0-2 2-4 0ZM2 11q10 6 20 0M9 8h.1m5 0h.1"/>',
+  marine: '<path d="M4 5 9 2q3 6 6 0l5 3-2 6 2 8-8 3-8-3 2-8ZM6 11l6 3 6-3m-6 3v7M9 8h6"/>',
   search: '<circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',

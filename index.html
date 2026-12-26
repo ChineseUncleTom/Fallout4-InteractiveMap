@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101813">
-  <title>Fallout 4 · Commonwealth Interactive Map</title>
+  <title>Fallout 4 · Interactive Map</title>
   <link rel="icon" href="assets/atom.svg">
   <link rel="stylesheet" href="style.css">
   <script src="data/magazines.js" defer></script>
@@ -13,6 +13,9 @@
   <script src="data/special.js" defer></script>
   <script src="data/tapes.js" defer></script>
   <script src="data/notes.js" defer></script>
+  <script src="data/mainland.js" defer></script>
+  <script src="data/farharbor.js" defer></script>
+  <script src="data/nukaworld.js" defer></script>
   <script src="icons.js" defer></script>
   <script src="map.js" defer></script>
   <script src="app.js" defer></script>
@@ -87,10 +90,21 @@
     </div>
     <header>
       <button class="control" id="openPanel" aria-label="Open filters and search" title="Open filters and search" data-icon="menu"></button>
-      <div class="region"><span data-icon="pin"></span>The Commonwealth</div>
+      <label class="region control">
+        <span data-icon="pin"></span>
+        <select id="region" aria-label="Map and DLC">
+          <option value="commonwealth">Commonwealth</option>
+          <optgroup label="Downloadable content">
+            <option value="mainland">Mainland DLC</option>
+            <option value="far-harbor">Far Harbor</option>
+            <option value="nuka-world">Nuka-World</option>
+          </optgroup>
+        </select>
+        <span data-icon="down"></span>
+      </label>
       <div class="views control">
-        <button id="mapView" aria-pressed="true"><span data-icon="map"></span>Map</button>
-        <button id="listView" aria-pressed="false"><span data-icon="list"></span>Checklist</button>
+        <button id="mapView" aria-label="Map" aria-pressed="true"><span data-icon="map"></span>Map</button>
+        <button id="listView" aria-label="Checklist" aria-pressed="false"><span data-icon="list"></span>Checklist</button>
       </div>
       <button id="full" class="control" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
     </header>
@@ -159,7 +173,7 @@
     <p id="backupStatus" role="status" hidden></p>
     <hr>
     <h3>About this map</h3>
-    <p>Original Commonwealth only, excluding DLC and next-gen additions. Find the four RobCo Fun pickups under Holotape Games. Notes, story holotapes and fusion cores cover selected sites. Indoor pins generally mark entrances. Some outdoor positions are approximate.</p>
+    <p>Use the map selector for Far Harbor, Nuka-World and Mainland DLC, including Automatron and Vault-Tec Workshop. Progress counts are per map. Backups and sync cover every map. Next-gen additions are excluded. Some categories cover selected sites. Interior pins mark entrances and some locations are approximate.</p>
     <p class="credits">Unofficial fan companion. Fallout 4 belongs to Bethesda. <a href="README.md" target="_blank" rel="noopener">Sources and credits</a></p>
   </dialog>
 </body>

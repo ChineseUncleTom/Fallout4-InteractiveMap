@@ -113,6 +113,16 @@ async function main() {
     await expectChecks(b, first, second, third)
     await synced(a)
     console.log('PASS reconnect and signed-in JSON import preserve independent changes')
+    await close(a)
+    for (const page of [a, b]) await page.selectOption('#region', 'nuka-world')
+    await check(b, 'nw-star-tower')
+    await expectChecks(a, 'nw-star-tower')
+    for (const page of [a, b]) {
+      await page.selectOption('#region', 'commonwealth')
+      await expectChecks(page, first, second, third)
+    }
+    await a.click('#settings')
+    console.log('PASS cross-device DLC updates and independent map counts')
     await a.click('#signOut')
     await a.waitForSelector('#signIn:enabled')
     assert.equal(await a.locator('.toggle[aria-pressed="true"]').count(), 1)

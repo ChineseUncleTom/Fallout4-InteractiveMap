@@ -1,7 +1,13 @@
 const $ = (selector) => document.querySelector(selector)
 const categories = {
   bobblehead: { label: 'Bobbleheads', color: '#ffda72' },
+  star: { label: 'Star Cores', color: '#80e7fa' },
+  cappy: { label: 'Hidden Cappy', color: '#ff8b88' },
+  medallion: { label: 'Park Medallions', color: '#ffda72' },
   magazine: { label: 'Magazines', color: '#fb9982' },
+  recipe: { label: 'Recipes & Plans', color: '#a4e983' },
+  marine: { label: 'Marine Armor', color: '#93d3ec' },
+  board: { label: 'Control Boards', color: '#8de4b7' },
   armor: { label: 'Power Armor', color: '#8ec8ff' },
   core: { label: 'Fusion Cores', color: '#72e8cc' },
   game: { label: 'Holotape Games', color: '#d1acff' },
@@ -10,8 +16,17 @@ const categories = {
   model: { label: 'Robot Models', color: '#ffb361' },
   book: { label: 'SPECIAL Book', color: '#b5ed7a' },
 }
-const items = [...special, ...armor, ...cores, ...tapes, ...notes, ...magazines]
-const ids = new Set(items.map((i) => i.id))
+const regions = {
+  commonwealth: [...special, ...armor, ...cores, ...tapes, ...notes, ...magazines],
+  mainland,
+  'far-harbor': farharbor,
+  'nuka-world': nukaworld,
+}
+// A single portable collection spans all regions, including v1 Commonwealth backups.
+const allItems = Object.values(regions).flat()
+const ids = new Set(allItems.map((i) => i.id))
+let region = 'commonwealth'
+let items = regions[region]
 const active = new Set(Object.keys(categories))
 const category = (item) => categories[item.type]
 const byType = (type) => items.filter((i) => i.type === type)
@@ -326,7 +341,7 @@ function typesymbol(item) {
 function summary(item) {
   return (
     typesymbol(item) +
-    `<span class="item-name"><b class="${isDone(item) ? 'ticked' : ''}">${item.name}</b><small>${item.place}</small></span>`
+    `<span class="item-name"><b class="${isDone(item) ? 'ticked' : ''}">${item.name}</b><small>${item.dlc ? item.dlc + ' · ' : ''}${item.place}</small></span>`
   )
 }
 function itemButton(item, className) {
@@ -360,7 +375,7 @@ function placePanel(panel, { x, y }) {
 }
 function showItem(item, position) {
   const panel = popup(`
-    <div class="popup-head" style="--color:${category(item).color}">${icon(item.type)}${category(item).label}</div>
+    <div class="popup-head" style="--color:${category(item).color}">${icon(item.type)}${item.dlc || category(item).label}</div>
     <h2>${item.name}</h2>
     <div class="location">${icon('pin')}${item.place}</div>
     <p>${item.hint}</p>
@@ -398,7 +413,7 @@ for (const [type, cat] of Object.entries(categories)) {
 }
 
 function renderProgress() {
-  const count = collected.size
+  const count = items.filter(isDone).length
   const percent = Number(((100 * count) / items.length).toFixed(1))
   $('#total').innerHTML = '<b>' + count + ' / ' + items.length + '</b> collected'
   $('#percent').textContent = percent + '%'
@@ -408,6 +423,7 @@ function renderProgress() {
   meter.firstElementChild.style.width = (100 * count) / items.length + '%'
   for (const [type, row] of Object.entries(categoryRows)) {
     const all = byType(type)
+    row.hidden = !all.length
     const amount = all.filter(isDone).length
     row.querySelector('.amount').innerHTML = '<b>' + amount + '</b> / ' + all.length
     row.querySelector('.visibility').innerHTML = icon(active.has(type) ? 'eye' : 'eyeOff')
@@ -439,8 +455,31 @@ const normalize = (text) =>
     .replaceAll('&', 'and')
     .replace(/[^a-z0-9]+/g, '')
 const index = new Map(
-  items.map((i) => [i, normalize([i.name, i.place, category(i).label, i.hint].join(' '))]),
+  allItems.map((i) => [i, normalize([i.name, i.place, i.dlc, category(i).label, i.hint].join(' '))]),
 )
+function openRegion(name, search = '') {
+  region = Object.hasOwn(regions, name) ? name : 'commonwealth'
+  items = regions[region]
+  $('#region').value = region
+  const title = $('#region').selectedOptions[0].textContent
+  $('#map').setAttribute(
+    'aria-label',
+    'Interactive map of ' + title + '. Drag to pan or use arrow keys. Zoom with the wheel or plus and minus.',
+  )
+  $('#search').value = search
+  $('#hide').checked = false
+  $('#list').scrollTop = 0
+  $('#toast').hidden = true
+  showAll()
+  if (region === 'commonwealth' || region === 'mainland') atlas.resetView()
+}
+function chooseRegion(name, search) {
+  openRegion(name, search)
+  history.replaceState(null, '', '#' + region)
+}
+$('#region').onchange = (event) => chooseRegion(event.target.value)
+window.addEventListener('hashchange', () => openRegion(location.hash.slice(1)))
+
 function refresh() {
   dismiss()
   renderProgress()
@@ -450,7 +489,7 @@ function refresh() {
   $('#clear').hidden = !$('#search').value
   $('#empty').hidden = !!filtered.length
   $('#empty strong').textContent = !active.size ? 'All categories hidden' : 'No matching items'
-  atlas.update(filtered)
+  atlas.update(filtered, region)
   if (listing) renderList()
 }
 function suggest() {
@@ -488,6 +527,26 @@ function suggest() {
       }
       box.append(reveal)
     }
+  }
+  // Make matches on other maps discoverable from the current search.
+  const words = $('#search').value.split(/\s+/).map(normalize).filter(Boolean)
+  for (const [name, records] of Object.entries(regions)) {
+    if (name === region || !words.length) continue
+    const count = records.filter((item) => words.every((word) => index.get(item).includes(word))).length
+    if (!count) continue
+    const jump = document.createElement('button')
+    jump.className = 'text-action'
+    jump.textContent =
+      $('#region option[value="' + name + '"]').textContent +
+      ' · ' +
+      count +
+      (count === 1 ? ' match' : ' matches')
+    jump.onclick = () => {
+      chooseRegion(name, $('#search').value)
+      switchView(true)
+      if (mobile.matches) setDrawer(false)
+    }
+    box.append(jump)
   }
   box.hidden = false
   box.scrollTop = 0
@@ -674,7 +733,7 @@ window.addEventListener('keydown', (e) => {
     else dismiss()
     return
   }
-  if (e.target.tagName === 'INPUT') return
+  if (e.target.matches('input,select')) return
   if (e.key === '/') {
     e.preventDefault()
     setDrawer(true)
@@ -685,6 +744,6 @@ window.addEventListener('keydown', (e) => {
     atlas.zoom(e.key === '-' ? 1 / 1.4 : 1.4)
   }
 })
-refresh()
+openRegion(location.hash.slice(1))
 atlas.resize()
 startSync()
