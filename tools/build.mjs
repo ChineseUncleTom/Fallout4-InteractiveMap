@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, 'public')
-const files = ['index.html', 'style.css', 'icons.js', 'app.js', 'map.js', 'README.md']
+const files = ['index.html', 'style.css', 'icons.js', 'app.js', 'sync.js', 'map.js', 'README.md']
 
 for (const folder of ['assets', 'assets/fonts', 'data']) {
   for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {

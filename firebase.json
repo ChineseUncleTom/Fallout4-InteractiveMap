@@ -3,6 +3,7 @@
     "public": "public",
     "predeploy": [
       "node --test tests/data.test.cjs",
+      "node tools/rules.mjs --check",
       "node tools/build.mjs"
     ],
     "cleanUrls": true,
@@ -23,5 +24,36 @@
         ]
       }
     ]
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Fallout 4 Interactive Map",
+        "supportEmail": "support@fallout4-interactive-map.firebaseapp.com",
+        "authorizedRedirectUris": [
+          "https://fallout4-interactive-map.web.app/__/auth/handler"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "emulators": {
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9099
+    },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "hosting": {
+      "host": "127.0.0.1",
+      "port": 5000
+    },
+    "ui": {
+      "enabled": false
+    }
   }
 }

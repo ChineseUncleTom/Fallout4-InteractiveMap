@@ -37,9 +37,13 @@ function encode() {
 }
 function storageStatus(success) {
   saved = success
-  $('#saveStatus').textContent = saved ? 'Progress saved locally' : 'Session only · Export to save'
+  $('#saveStatus').textContent = saved
+    ? $('#account').hidden
+      ? 'Progress saved locally'
+      : 'Saved locally'
+    : 'Session only · Export to save'
   $('#storageInfo').textContent = saved
-    ? 'Your collection is saved in this browser. Export a backup before switching devices or clearing browser data. Importing adds checks to your current progress.'
+    ? 'Local checks stay in this browser. Export a backup before clearing browser data. Importing adds checks to your current collection.'
     : 'Browser storage is unavailable. Export a backup to keep your progress after this session.'
 }
 try {
@@ -75,12 +79,210 @@ function toast(message, action, label = 'Undo') {
   toastTimer = setTimeout(() => (panel.hidden = true), 4500)
 }
 
-function toggle(item, notify = true) {
-  if (isDone(item)) collected.delete(item.id)
-  else collected.add(item.id)
-  save()
+// Local progress always stays available on sign-out, even if browser storage is blocked.
+let guest = collected
+let account = null
+let auth = null
+let authBusy = false
+let authError = ''
+
+function missingLocal() {
+  return [...guest].filter((id) => !collected.has(id))
+}
+
+function showStatus() {
+  $('#account').textContent = account ? 'Account' : 'Sign in'
+  $('#profile').hidden = !account
+  $('#accountName').textContent = account?.email || ''
+  $('#signIn').hidden = !!account
+  $('#signIn').disabled = !auth || authBusy
+  $('#signOut').disabled = authBusy || !!account?.pending
+  $('#retrySync').hidden = !account?.error
+  $('#retrySync').disabled = !!account?.pending
+  $('#mergeLocal').hidden = true
+  $('#import').disabled = !!account && !account.ready
+  $('#export').disabled = !!account && !account.ready && !account.confirmed
+
+  if (!account) {
+    storageStatus(saved)
+    $('#syncInfo').textContent =
+      authError ||
+      (!auth
+        ? 'Connecting to Google…'
+        : 'Sync your collection across devices with Google. You choose whether to add checks saved in this browser.')
+    return
+  }
+  const missing = missingLocal().length
+  const saving = account.pending || account.localWrites
+  let state = 'Synced'
+  let info = 'Your collection is up to date across devices.'
+  if (account.error) {
+    state = 'Sync failed'
+    info = account.confirmed
+      ? 'Sync failed. Showing your last synced collection. Reconnect and check your recent changes.'
+      : 'Could not load your collection. Check your connection and retry.'
+  } else if (saving) {
+    state = 'Syncing…'
+    info = 'Keep this tab open until your changes finish syncing.'
+  } else if (account.fromCache) {
+    state = 'Waiting for sync'
+    info = 'Waiting for a connection to Firebase.'
+  } else if (!account.ready) {
+    state = 'Loading…'
+    info = 'Loading your collection…'
+  }
+  $('#saveStatus').textContent = state
+  $('#syncInfo').textContent = authError || info
+  $('#storageInfo').textContent =
+    'Backups apply to your signed-in collection. Sign out to return to your separate local checks.'
+  $('#mergeLocal').hidden = !account.ready || !missing
+  $('#mergeLocal').disabled = !!saving
+  $('#mergeLocal').textContent =
+    'Add ' + missing + ' local ' + (missing === 1 ? 'check' : 'checks') + ' to this account'
+}
+
+function syncFailed(session) {
+  if (account !== session) return
+  session.stop?.()
+  session.error = true
+  session.ready = false
+  // A rejected write might still be visible in the optimistic checklist.
+  if (session.confirmed) {
+    collected = new Set(session.confirmed)
+    refresh()
+  }
+  $('#backupStatus').hidden = true
+  showStatus()
+  toast('Sync failed. Open settings to retry.')
+}
+
+async function loadAccount(session) {
+  session.error = false
+  session.localWrites = false
+  session.fromCache = false
+  showStatus()
+  try {
+    const collection = await session.open()
+    if (account !== session) return
+    session.write = collection.write
+    session.stop = collection.watch(
+      (checks, metadata, exists) => {
+        if (account !== session || session.error) return
+        session.fromCache = metadata.fromCache
+        session.localWrites = metadata.hasPendingWrites
+        // An empty cache is not proof that a new account has no progress.
+        if (!metadata.fromCache || exists) {
+          session.ready = true
+          const next = new Set(checks.filter((id) => ids.has(id)))
+          if (!metadata.fromCache && !metadata.hasPendingWrites) session.confirmed = new Set(next)
+          if (next.size !== collected.size || [...next].some((id) => !collected.has(id))) {
+            collected = next
+            refresh()
+          }
+        }
+        showStatus()
+      },
+      () => syncFailed(session),
+    )
+  } catch {
+    syncFailed(session)
+  }
+}
+
+function changeAccount(next) {
+  if (!account && !next) return
+  account?.stop?.()
+  account = next
+  authError = ''
+  $('#toast').hidden = $('#backupStatus').hidden = true
+  $('#toast').replaceChildren()
+  collected = account ? new Set() : guest
   refresh()
-  if (notify) toast(isDone(item) ? 'Marked as collected' : 'Marked as uncollected', () => toggle(item, false))
+  if (account) {
+    account.pending = 0
+    loadAccount(account)
+  } else showStatus()
+}
+
+function applyChecks(changes, checked) {
+  const session = account
+  if (session && !session.ready) {
+    toast(session.error ? 'Open settings to retry sync' : 'Waiting for your collection to load')
+    return false
+  }
+  if (!changes.length) return true
+  for (const id of changes) {
+    if (checked) collected.add(id)
+    else collected.delete(id)
+  }
+  if (session) {
+    session.pending++
+    showStatus()
+    session
+      .write(changes, checked)
+      .catch(() => syncFailed(session))
+      .finally(() => {
+        session.pending--
+        if (session === account) showStatus()
+      })
+  } else save()
+  refresh()
+  return true
+}
+
+function toggle(item) {
+  const before = isDone(item)
+  if (!applyChecks([item.id], !before)) return
+  toast(before ? 'Marked as uncollected' : 'Marked as collected', () => applyChecks([item.id], before))
+}
+
+$('#mergeLocal').onclick = () => applyChecks(missingLocal(), true)
+$('#retrySync').onclick = () => loadAccount(account)
+window.addEventListener('beforeunload', (event) => {
+  if (account?.pending) {
+    event.preventDefault()
+    event.returnValue = true
+  }
+})
+
+async function authenticate(method) {
+  authBusy = true
+  authError = ''
+  showStatus()
+  try {
+    await auth[method]()
+  } catch (error) {
+    if (error.code === 'auth/popup-blocked') authError = 'Allow pop-ups for this site and try again.'
+    else if (error.code !== 'auth/popup-closed-by-user')
+      authError = 'Google account connection failed. Please try again.'
+  } finally {
+    authBusy = false
+    showStatus()
+  }
+}
+$('#signIn').onclick = () => authenticate('signIn')
+$('#signOut').onclick = () => authenticate('signOut')
+
+async function startSync() {
+  const emulated =
+    ['localhost', '127.0.0.1'].includes(location.hostname) &&
+    new URLSearchParams(location.search).get('emulators') === '1'
+  if (
+    !emulated &&
+    !['fallout4-interactive-map.web.app', 'fallout4-interactive-map.firebaseapp.com'].includes(
+      location.hostname,
+    )
+  )
+    return
+  $('#account').hidden = $('#sync').hidden = false
+  showStatus()
+  try {
+    const { connect } = await import('./sync.js')
+    auth = await connect(emulated, changeAccount)
+  } catch {
+    authError = 'Sync unavailable. Check your connection and reload to sign in.'
+  }
+  showStatus()
 }
 
 function setDrawer(open) {
@@ -414,9 +616,9 @@ document.addEventListener('fullscreenchange', () => {
   $('#full').setAttribute('aria-label', $('#full').title)
 })
 
-$('#settings').onclick = () => {
+$('#account').onclick = $('#settings').onclick = () => {
   dismiss()
-  storageStatus(saved)
+  showStatus()
   $('#backupStatus').hidden = true
   $('#preferences').showModal()
 }
@@ -433,28 +635,35 @@ $('#import').onclick = () => $('#file').click()
 $('#file').onchange = async (e) => {
   const file = e.target.files[0]
   if (!file) return
+  const session = account
   const status = $('#backupStatus')
   status.hidden = false
   try {
     if (file.size > 100000) throw new Error()
     const backup = decode(await file.text())
-    const count = collected.size
-    backup.forEach((id) => collected.add(id))
-    save()
-    refresh()
-    status.textContent = 'Imported ' + (collected.size - count) + ' new entries. Existing progress was kept.'
+    if (session !== account) return
+    const changes = [...backup].filter((id) => !collected.has(id))
+    if (!applyChecks(changes, true)) return
+    status.textContent = 'Imported ' + changes.length + ' new entries. Existing progress was kept.'
   } catch {
     status.textContent = 'Choose a progress JSON file exported by this map.'
+  } finally {
+    e.target.value = ''
   }
-  e.target.value = ''
 }
 window.addEventListener('storage', (e) => {
-  if (e.key !== key) return
+  if (e.key !== key && e.key !== null) return
   try {
-    collected = e.newValue ? decode(e.newValue) : new Set()
-    refresh()
+    guest = e.newValue ? decode(e.newValue) : new Set()
+    if (!account) {
+      collected = guest
+      refresh()
+    }
+    saved = true
   } catch {
-    storageStatus(false)
+    saved = false
+  } finally {
+    showStatus()
   }
 })
 window.addEventListener('keydown', (e) => {
@@ -478,3 +687,4 @@ window.addEventListener('keydown', (e) => {
 })
 refresh()
 atlas.resize()
+startSync()

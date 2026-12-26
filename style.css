@@ -991,6 +991,59 @@ button.control:hover {
   border-color: var(--green);
   color: var(--deep);
 }
+#saveStatus {
+  margin-right: auto;
+}
+#account, #signOut {
+  min-height: 34px;
+  font-weight: 600;
+  color: var(--green);
+  white-space: nowrap;
+}
+#account:hover, #signOut:hover {
+  text-decoration: underline;
+}
+#account:not([hidden]) + #settings {
+  margin-left: 0;
+}
+#profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+#accountName {
+  overflow-wrap: anywhere;
+}
+#signIn, #mergeLocal, #retrySync {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 14px;
+  border-radius: 5px;
+}
+#signIn {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font: 500 14px Arial, sans-serif;
+  gap: 12px;
+}
+#signIn svg {
+  width: 18px;
+  height: 18px;
+}
+#signIn:hover {
+  background: #edf3ff;
+}
+#mergeLocal, #retrySync {
+  color: var(--green);
+  border: 1px solid #526f57;
+  font-weight: 600;
+}
+#mergeLocal:hover, #retrySync:hover {
+  background: #25362c;
+}
 #preferences {
   width: min(445px, 94%);
   color: var(--ink);
