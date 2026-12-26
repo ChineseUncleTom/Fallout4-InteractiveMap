@@ -1,0 +1,21 @@
+# Firebase CLI and generated Hosting files
+/.firebase/
+/public/
+firebase-debug*.log*
+ui-debug.log*
+*.log
+
+# Local research, offline exports and collection backups
+/reference/
+/.work/
+/*.zip
+/fallout-4-progress*.json
+
+# Development dependencies and local credentials
+node_modules/
+.env
+.env.*
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+gha-creds-*.json

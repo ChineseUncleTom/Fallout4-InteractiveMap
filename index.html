@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101813">
+  <title>Fallout 4 · Commonwealth Interactive Map</title>
+  <link rel="icon" href="assets/atom.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="data/magazines.js" defer></script>
+  <script src="data/armor.js" defer></script>
+  <script src="data/cores.js" defer></script>
+  <script src="data/special.js" defer></script>
+  <script src="data/tapes.js" defer></script>
+  <script src="data/notes.js" defer></script>
+  <script src="icons.js" defer></script>
+  <script src="map.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="survey" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feColorMatrix type="matrix" values="0.94 0.4 -0.28 0 -0.1  0.14 1.06 -0.1 0 -0.01  -0.24 0.29 0.95 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="roads" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feColorMatrix type="matrix" values="0 2.7 0 0 -0.48   0 2.6 0 0 -0.37  0 1.5 0 0 -0.17  0 0 0 1 0"/>
+      </filter>
+    </defs>
+  </svg>
+  <button id="scrim" aria-label="Close filters" tabindex="-1"></button>
+  <aside id="sidebar" aria-label="Collection and filters">
+    <div class="brand">
+      <img src="assets/atom.svg" alt="">
+      <div>
+        <h1>Fallout <span>4</span></h1>
+        <p>Interactive Map</p>
+      </div>
+      <button id="collapse" class="plain" aria-label="Collapse sidebar" title="Collapse sidebar" data-icon="collapse"></button>
+    </div>
+    <div class="filters">
+      <div class="searchbox">
+        <span data-icon="search"></span>
+        <input id="search" autocomplete="off" type="text" aria-label="Search items or locations" placeholder="Search items or locations…">
+        <kbd>/</kbd>
+        <button aria-label="Clear search" id="clear" data-icon="close" class="plain" hidden></button>
+      </div>
+      <section id="suggestions" aria-label="Search results" hidden></section>
+      <section id="progress" aria-label="Collection progress">
+        <div class="progress-title">
+          <h2>Collection progress</h2>
+          <span id="percent"></span>
+        </div>
+        <div id="meter" role="progressbar" aria-label="Collected" aria-valuemin="0"><div></div></div>
+        <div class="progress-detail">
+          <span id="total"></span>
+          <label class="switch">Hide collected<input id="hide" type="checkbox" role="switch"><i></i></label>
+        </div>
+      </section>
+      <div class="category-head">
+        <h2>Categories</h2>
+        <div><button id="showAll">Show all</button><span></span><button id="hideAll">Hide all</button></div>
+      </div>
+      <div id="categories"></div>
+    </div>
+    <div class="illustration"></div>
+    <footer>
+      <span data-icon="save"></span><span id="saveStatus">Progress saved locally</span>
+      <button class="plain" id="settings" aria-label="Progress settings" title="Progress settings" data-icon="settings"></button>
+    </footer>
+  </aside>
+  <main>
+    <div id="map" aria-label="Interactive map of the Commonwealth. Drag to pan or use arrow keys. Zoom with the wheel or plus and minus." tabindex="0">
+      <div id="ground">
+        <img class="atlas" alt="" src="assets/atlas.jpg" draggable="false">
+        <img class="terrain" alt="" src="assets/terrain.jpg" draggable="false">
+        <div class="grid"></div>
+      </div>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="pins"></div>
+      <div class="vignette"></div>
+    </div>
+    <div id="list" hidden>
+      <div class="list-head"><h2>Checklist</h2><span id="resultCount"></span></div>
+      <div id="listItems"></div>
+    </div>
+    <header>
+      <button class="control" id="openPanel" aria-label="Open filters and search" title="Open filters and search" data-icon="menu"></button>
+      <div class="region"><span data-icon="pin"></span>The Commonwealth</div>
+      <div class="views control">
+        <button id="mapView" aria-pressed="true"><span data-icon="map"></span>Map</button>
+        <button id="listView" aria-pressed="false"><span data-icon="list"></span>Checklist</button>
+      </div>
+      <button id="full" class="control" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
+    </header>
+    <div id="mapTools">
+      <div class="north" aria-hidden="true">
+        <b>N</b>
+        <svg viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="23" stroke-width="1" fill="none" stroke="currentColor"/>
+          <circle cx="32" cy="32" r="26" stroke-width="2" stroke-dasharray="1 5.81" fill="none" stroke="currentColor"/>
+          <path fill="currentColor" d="M32 0 41 44 32 38 23 44ZM0 32l20-2v4Zm64 0-20-2v4ZM32 64l-2-16h4Z"/>
+          <path d="M32 10v25l6 4Z" fill="#21362b"/>
+        </svg>
+      </div>
+      <div class="coordinates"><span data-icon="fit"></span><span id="coords"></span></div>
+      <div class="tools">
+        <button class="control" aria-label="Map layers" id="layers" title="Map layers" data-icon="layers" aria-expanded="false"></button>
+        <div class="zoom control">
+          <button aria-label="Zoom in" id="zoomIn" data-icon="plus" title="Zoom in (+)"></button>
+          <button aria-label="Zoom out" id="zoomOut" data-icon="minus" title="Zoom out (−)"></button>
+        </div>
+        <button class="control" aria-label="Reset map view" title="Reset map view" id="resetMap" data-icon="fit"></button>
+      </div>
+      <section id="layerPanel" class="floating" aria-label="Map layers" hidden>
+        <h2>Map layers</h2>
+        <div class="basemaps">
+          <button id="terrain" aria-pressed="true">Terrain</button>
+          <button id="atlas" aria-pressed="false">Roads</button>
+        </div>
+        <label class="switch">Place names<input type="checkbox" id="placeNames" role="switch" checked><i></i></label>
+        <label class="switch">Grid<input type="checkbox" id="gridSwitch" role="switch" checked><i></i></label>
+      </section>
+      <div id="empty" class="floating" hidden><strong></strong><button>Reset filters</button></div>
+    </div>
+    <section id="details" aria-label="Item details" class="floating" hidden></section>
+    <div id="tooltip" role="tooltip" hidden></div>
+    <div id="toast" class="floating" role="status" hidden></div>
+  </main>
+  <dialog id="preferences" class="floating" aria-labelledby="preferences-title">
+    <button aria-label="Close settings" class="plain close" data-icon="close"></button>
+    <h2 id="preferences-title">Collection settings</h2>
+    <p id="storageInfo"></p>
+    <div class="backup">
+      <button id="export"><span data-icon="download"></span>Export progress</button>
+      <button id="import"><span data-icon="upload"></span>Import progress</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="backupStatus" role="status" hidden></p>
+    <hr>
+    <h3>About this map</h3>
+    <p>Original Commonwealth only, excluding DLC and next-gen additions. Find the four RobCo Fun pickups under Holotape Games. Notes, story holotapes and fusion cores cover selected sites. Indoor pins generally mark entrances. Some outdoor positions are approximate.</p>
+    <p class="credits">Unofficial fan companion. Fallout 4 belongs to Bethesda. <a href="README.md" target="_blank" rel="noopener">Sources and credits</a></p>
+  </dialog>
+</body>
+</html>

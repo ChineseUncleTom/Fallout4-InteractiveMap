@@ -1,0 +1,45 @@
+name: Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  live:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: firebase-live
+      cancel-in-progress: true
+    environment:
+      name: production
+      url: https://fallout4-interactive-map.web.app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/288780635532/locations/global/workloadIdentityPools/map-github/providers/github-actions
+          service_account: map-hosting-deploy@fallout4-interactive-map.iam.gserviceaccount.com
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
+        id: deploy
+        with:
+          projectId: fallout4-interactive-map
+          firebaseToolsVersion: '15.27.0'
+          channelId: live
+
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    uses: ChineseUncleTom/Fallout4-InteractiveMap/.github/workflows/firebase-preview.yml@main

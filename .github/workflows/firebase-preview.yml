@@ -1,0 +1,39 @@
+name: Firebase preview
+
+on: workflow_call
+
+# Google trusts only this workflow on main for pull request previews.
+jobs:
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: firebase-preview-${{ github.event.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/288780635532/locations/global/workloadIdentityPools/map-github/providers/github-actions
+          service_account: map-hosting-deploy@fallout4-interactive-map.iam.gserviceaccount.com
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
+        id: deploy
+        with:
+          projectId: fallout4-interactive-map
+          firebaseToolsVersion: '15.27.0'
+          channelId: pr-${{ github.event.number }}
+          expires: 7d
+          disableComment: true
+      - name: Show preview link
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.details_url }}
+        run: echo "[View the preview]($PREVIEW_URL)" >> "$GITHUB_STEP_SUMMARY"
